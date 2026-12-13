@@ -7,10 +7,11 @@ parameter vectors, bootstrap replicates, or model checkpoints.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
+from importlib import import_module
 import json
 import shutil
-import subprocess
 from pathlib import Path
 
 import matplotlib as mpl
@@ -23,9 +24,8 @@ from PIL import Image
 HERE = Path(__file__).resolve()
 ROOT = HERE.parents[2] if HERE.parents[1].name == "code" else HERE.parents[1]
 RESULTS = ROOT / "results" / "revision3" if (ROOT / "results" / "revision3").exists() else ROOT / "artifacts" / "revision3"
-DATA = ROOT / "data" / "figure-data-kt-nature-v31.json" if (ROOT / "data").exists() else ROOT / "artifacts" / "figure_data" / "figure-data-kt-nature-v31.json"
-OUT = ROOT / "figures" / "nature-kt-v31"
-OUT.mkdir(parents=True, exist_ok=True)
+OUT = ROOT / "figure-build" / "nature-kt-v31"
+DATA = OUT / "figure-data-kt-nature-v31.json"
 
 NAVY = "#1B4F72"
 TEAL = "#2A7F7F"
@@ -91,26 +91,24 @@ def panel_label(ax: plt.Axes, text: str) -> None:
 
 
 def finish(fig: plt.Figure, stem: str, source_files: list[Path], description: str, uncertainty: str) -> dict:
-    png = OUT / f"{stem}.png"
-    pdf = OUT / f"{stem}.pdf"
-    svg = OUT / f"{stem}.svg"
-    tif = OUT / f"{stem}.tif"
+    checked = import_module("figure-build-paths").checked_artifact
+    png, pdf, svg, tif = (checked(ROOT, OUT / f"{stem}.{suffix}") for suffix in ("png","pdf","svg","tif"))
     fig.savefig(png, dpi=600, bbox_inches="tight", facecolor="white")
     fig.savefig(pdf, bbox_inches="tight", facecolor="white")
     fig.savefig(svg, bbox_inches="tight", facecolor="white")
     # Matplotlib may wrap SVG path data with trailing spaces; trim them so strict Git whitespace checks pass without changing geometry.
     svg.write_text("\n".join(line.rstrip() for line in svg.read_text(encoding="utf-8").splitlines()) + "\n", encoding="utf-8")
     plt.close(fig)
-    subprocess.run(["pdftoppm", "-r", "600", "-tiff", "-singlefile", str(pdf), str(tif.with_suffix(""))], check=True)
+    import_module("figure-build-paths").render_print_tiff(pdf, tif)
     with Image.open(tif) as image:
         dimensions = list(image.size)
-        dpi = [round(float(v)) for v in image.info.get("dpi", (600, 600))]
+        dpi = [round(float(v)) for v in image.info["dpi"]]
     return {
         "file_prefix": stem,
         "display_name": stem.replace("figure-", "Figure ").replace("-", " "),
         "aggregate_inputs": [str(path.relative_to(ROOT)) for path in source_files],
         "input_sha256": {str(path.relative_to(ROOT)): sha256(path) for path in source_files},
-        "outputs": {key: str((OUT / f"{stem}.{key}").relative_to(ROOT)) for key in ("pdf", "svg", "png", "tif")},
+        "outputs": {key: f"{stem}.{key}" for key in ("pdf", "svg", "png", "tif")},
         "tiff_pixel_dimensions": dimensions,
         "tiff_dpi": dpi,
         "description": description,
@@ -128,7 +126,7 @@ def collect_data() -> tuple[dict, list[Path]]:
     payload = {"main": main, "window": window, "noise": noise, "extended": extended, "audit": audit}
     DATA.parent.mkdir(parents=True, exist_ok=True)
     DATA.write_text(json.dumps({"revision": "nature-kt-v31", "privacy": "aggregate-only", "data": payload}, indent=2) + "\n", encoding="utf-8")
-    return payload, [main_path, window_path, noise_path, extended_path, audit_path, DATA]
+    return payload, [main_path, window_path, noise_path, extended_path, audit_path]
 
 
 def fig1(data: dict, sources: list[Path]) -> dict:
@@ -294,12 +292,25 @@ def figs3(data: dict, sources: list[Path]) -> dict:
 
 
 def main() -> None:
+    global OUT, DATA
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=OUT)
+    args = parser.parse_args()
+    try:
+        OUT = import_module("figure-build-paths").checked_output(ROOT, args.output_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
+    DATA = import_module("figure-build-paths").checked_artifact(ROOT, OUT / "figure-data-kt-nature-v31.json")
     if shutil.which("pdftoppm") is None:
         raise SystemExit("pdftoppm is required for print TIFF export")
+    OUT.mkdir(parents=True, exist_ok=True)
     data, sources = collect_data()
     figures = [fig1(data, sources), fig2(data, sources), fig3(data, sources), fig4(data, sources), figs1(data, sources), figs2(data, sources), figs3(data, sources)]
-    manifest = {"revision": "nature-kt-v31", "style": "compact Nature-style scientific figures", "figure_count": len(figures), "figures": figures}
-    (OUT / "figure-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest = {"revision": "nature-kt-v31", "style": "compact Nature-style scientific figures",
+                "output_paths_relative_to": "manifest-directory",
+                "aggregate_plot_data": DATA.name, "figure_count": len(figures), "figures": figures}
+    manifest_path = import_module("figure-build-paths").checked_artifact(ROOT, OUT / "figure-manifest.json")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"out": str(OUT), "figure_count": len(figures)}, indent=2))
 
 

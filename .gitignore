@@ -33,3 +33,6 @@ __pycache__/
 *token*
 *secret*
 *credential*
+
+# Local figure rebuilds (release assets remain immutable)
+figure-build/

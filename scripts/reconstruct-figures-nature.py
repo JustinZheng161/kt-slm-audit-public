@@ -6,6 +6,8 @@ Outputs are 600-dpi PNG plus SVG and PDF source-compatible exports.
 """
 from __future__ import annotations
 
+import argparse
+from importlib import import_module
 import json
 from pathlib import Path
 
@@ -16,8 +18,7 @@ from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "figure-data-nature-v31.json"
-OUT = ROOT / "figures" / "nature-v31"
-OUT.mkdir(parents=True, exist_ok=True)
+OUT = ROOT / "figure-build" / "nature-v31"
 
 NAVY = "#1B4F72"
 TEAL = "#2A7F7F"
@@ -47,9 +48,9 @@ mpl.rcParams.update({
 
 
 def finish(fig, stem: str) -> None:
-    fig.savefig(OUT / f"{stem}.png", dpi=600, bbox_inches="tight", facecolor="white")
-    fig.savefig(OUT / f"{stem}.svg", bbox_inches="tight", facecolor="white")
-    fig.savefig(OUT / f"{stem}.pdf", bbox_inches="tight", facecolor="white")
+    fig.savefig(import_module("figure-build-paths").checked_artifact(ROOT, OUT / f"{stem}.png"), dpi=600, bbox_inches="tight", facecolor="white")
+    fig.savefig(import_module("figure-build-paths").checked_artifact(ROOT, OUT / f"{stem}.svg"), bbox_inches="tight", facecolor="white")
+    fig.savefig(import_module("figure-build-paths").checked_artifact(ROOT, OUT / f"{stem}.pdf"), bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
@@ -161,6 +162,15 @@ def fig6(d):
 
 
 def main():
+    global OUT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=OUT)
+    args = parser.parse_args()
+    try:
+        OUT = import_module("figure-build-paths").checked_output(ROOT, args.output_dir)
+    except ValueError as exc:
+        parser.error(str(exc))
+    OUT.mkdir(parents=True, exist_ok=True)
     d=json.loads(DATA.read_text(encoding="utf-8"))
     fig1(); fig2(d["fig2_probe"]); fig3(d["fig3_confusion"]); fig4(d["fig4_auc"]); fig5(d["fig5_pooling"]); fig6(d["fig6_sampling"])
     print(f"wrote six Nature-style figure triplets to {OUT}")

@@ -76,7 +76,7 @@ Every aggregate-only figure in `figures/revision3/` is available as a PDF vector
 python scripts/export-print-figures.py
 ```
 
-The command writes TIFF files to `figures/revision3/tiff-600dpi/` and `revision7-figure-technical-manifest.json`. It does not access the controlled data root. Figure 1 has a legend that separately identifies single-run bars, student-cluster bootstrap error bars, and open circles for the three DKT seed estimates. Figure captions specify whether error bars are bootstrap intervals or descriptive across-seed SDs.
+The command writes TIFFs and `revision7-figure-technical-manifest.json` below `figure-build/revision3-print/`, not into the archived figure folders. Use `--output-dir` for an external output directory or a separate directory under `figure-build/`. Manifest TIFF paths are relative to the manifest directory; source PDF paths are relative to the checkout. No controlled data are accessed and no stale TIFFs are deleted. Figure 1 has a legend that separately identifies single-run bars, student-cluster bootstrap error bars, and open circles for the three DKT seed estimates. Figure captions specify whether error bars are bootstrap intervals or descriptive across-seed SDs.
 
 ## Double-blind review mirror
 
@@ -118,18 +118,20 @@ Run from the repository root:
 python3 scripts/reconstruct-figures-nature.py
 ```
 
-The output uses a restrained palette, compact sans-serif typography, thin axes, minimal grid lines, consistent panel spacing, and high-resolution 600-dpi PNG export. SVG and PDF exports are also generated for journal production workflows.
+The build is written below `figure-build/nature-v31/`; the published copies under `figures/nature-v31/` are left unchanged. The output uses a restrained palette, compact sans-serif typography, thin axes, minimal grid lines, consistent panel spacing, and high-resolution 600-dpi PNG export. SVG and PDF exports are also generated for journal production workflows.
 
 ## Nature-style KT manuscript figures (v31)
 
-The seven figures used by the student-disjoint KT manuscript are reconstructed separately from the unrelated `nature-v30` audit figures. The reproducible source is `scripts/reconstruct-kt-figures-nature.py`; its aggregate-only plotting data are written to `data/figure-data-kt-nature-v31.json`; and the outputs are in `figures/nature-kt-v31/`.
+The seven figures used by the student-disjoint KT manuscript are reconstructed separately from the unrelated `nature-v30` audit figures. The reproducible source is `scripts/reconstruct-kt-figures-nature.py`; its published aggregate plotting snapshot is `data/figure-data-kt-nature-v31.json`. Archived outputs are under `figures/nature-kt-v31/`; rebuilds write a fresh plotting snapshot and artwork below `figure-build/nature-kt-v31/`.
 
 ```bash
 python3 scripts/reconstruct-kt-figures-nature.py
 python3 scripts/build-nature-kt-contact-sheet.py
 ```
 
-The semantic names are `figure-01-student-disjoint-baselines`, `figure-02-training-window-sensitivity`, `figure-03-primary-ablation`, `figure-04-label-inversion-sensitivity`, `figure-s01-probability-quality`, `figure-s02-exploratory-budget`, and `figure-s03-bkt-diagnostics`. Each has a PDF vector source, editable SVG, 600-dpi PNG for DOCX insertion, and 600-dpi TIFF print derivative. `figures/nature-kt-v31/figure-manifest.json` records aggregate inputs, input hashes, output paths, DPI, uncertainty meanings and the privacy scope. The contact sheet is a visual-QA artifact only, not a submission figure.
+The semantic names are `figure-01-student-disjoint-baselines`, `figure-02-training-window-sensitivity`, `figure-03-primary-ablation`, `figure-04-label-inversion-sensitivity`, `figure-s01-probability-quality`, `figure-s02-exploratory-budget`, and `figure-s03-bkt-diagnostics`. Each has a PDF vector source, editable SVG, 600-dpi PNG for DOCX insertion, and 600-dpi TIFF print derivative. `figures/nature-kt-v31/figure-manifest.json` records aggregate inputs, input hashes, output paths, DPI, uncertainty meanings and the privacy scope. In new builds, output paths are relative to the build manifest and aggregate input paths to the checkout. The contact sheet is a visual-QA artifact only, not a submission figure. For a custom build directory, pass the same location to `--output-dir` and the contact sheet’s `--figure-dir`.
+
+The figure tools require Matplotlib, NumPy and Pillow; the TIFF workflows also require Poppler (`pdftoppm`). TIFFs are lossless conversions of 600-dpi Poppler rasters; Poppler itself does not need TIFF support. They need neither PyTorch nor a model checkpoint. You can check the pure context-window contract independently with `python tests/test-context-window-contract.py` and the build-path guard with `python tests/test-figure-output-boundary.py -v`.
 
 The reconstruction reads only the tracked aggregate JSON files. It does not access or deposit raw student records, student-level split memberships, sequences, predictions, per-skill parameter vectors, bootstrap replicate values or model checkpoints.
 
